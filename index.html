@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Tailwind by Kissflow — chat simulation</title>
+<style>
+  :root{
+    --wa-header:#008069; --wa-bg:#efeae2; --wa-in:#ffffff; --wa-out:#d9fdd3;
+    --wa-text:#111b21; --wa-sub:#667781; --wa-tick:#53bdeb; --wa-reply:#008069;
+    --kf:#0b3d2e; --kf-accent:#1db981;
+    --bezel:#1f2c34;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    background:radial-gradient(circle at 50% 0%, #14322a 0%, #0a1612 60%, #060d0a 100%);
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:24px 12px; color:var(--wa-text);
+  }
+  .stage{display:flex; flex-direction:column; align-items:center; gap:14px}
+  .tag{color:#7fcab0; font-size:12.5px; letter-spacing:.12em; text-transform:uppercase; font-weight:600}
+  /* phone frame */
+  .phone{
+    width:380px; max-width:94vw; height:760px; max-height:84vh;
+    background:var(--bezel); border-radius:42px; padding:12px;
+    box-shadow:0 30px 80px rgba(0,0,0,.55), inset 0 0 0 2px #0c161b;
+    position:relative;
+  }
+  .screen{
+    background:var(--wa-bg); border-radius:32px; overflow:hidden;
+    height:100%; display:flex; flex-direction:column; position:relative;
+  }
+  .statusbar{
+    height:34px; background:var(--wa-header); color:#fff; display:flex; align-items:center;
+    justify-content:space-between; padding:0 22px; font-size:13px; font-weight:600; flex:none;
+  }
+  .statusbar .dots{display:flex; gap:5px; align-items:center; font-size:11px; opacity:.95}
+
+  /* SCAN view */
+  .scan{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:30px 28px; text-align:center; background:#0f231d}
+  .scan .bagline{color:#cfe9df; font-size:13px; letter-spacing:.04em}
+  .scan h1{color:#fff; font-size:22px; margin:0; font-weight:700; line-height:1.25}
+  .scan h1 span{color:var(--kf-accent)}
+  .scan .perk{color:#9fd8c4; font-size:14px; margin:0 0 4px}
+  .qrwrap{background:#fff; padding:14px; border-radius:18px; box-shadow:0 12px 30px rgba(0,0,0,.35)}
+  .qrwrap img{width:172px; height:172px; display:block}
+  .scanbtn{
+    margin-top:6px; background:var(--kf-accent); color:#04231a; border:none; font-weight:700;
+    font-size:15px; padding:13px 26px; border-radius:30px; cursor:pointer; letter-spacing:.02em;
+    box-shadow:0 8px 22px rgba(29,185,129,.35); transition:transform .15s, box-shadow .15s;
+  }
+  .scanbtn:hover{transform:translateY(-1px); box-shadow:0 12px 28px rgba(29,185,129,.45)}
+  .scanbtn:active{transform:translateY(1px)}
+  .scanhint{color:#6f9488; font-size:11.5px; margin-top:-2px}
+
+  /* CHAT view */
+  .chat{flex:1; display:none; flex-direction:column; min-height:0}
+  .chat.on{display:flex}
+  .chathead{
+    background:var(--wa-header); color:#fff; display:flex; align-items:center; gap:11px;
+    padding:9px 12px; flex:none;
+  }
+  .chathead .back{font-size:20px; opacity:.95}
+  .avatar{width:38px; height:38px; border-radius:50%; background:#0b3d2e; color:#fff;
+    display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px;
+    border:2px solid rgba(255,255,255,.25)}
+  .chathead .who{display:flex; flex-direction:column; line-height:1.2}
+  .chathead .who b{font-size:15.5px; font-weight:600}
+  .chathead .who small{font-size:12px; opacity:.85}
+  .chathead .ic{margin-left:auto; opacity:.9; font-size:17px; display:flex; gap:16px}
+
+  .msgs{
+    flex:1; overflow-y:auto; padding:14px 12px 18px; display:flex; flex-direction:column; gap:8px;
+    background-image:
+      linear-gradient(rgba(229,221,213,.55),rgba(229,221,213,.55)),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><circle cx='6' cy='6' r='1' fill='%23c9bfb4'/><circle cx='26' cy='20' r='1' fill='%23c9bfb4'/><circle cx='14' cy='32' r='1' fill='%23c9bfb4'/></svg>");
+  }
+  .day{align-self:center; background:#fff; color:var(--wa-sub); font-size:11.5px; padding:5px 12px;
+    border-radius:8px; box-shadow:0 1px 1px rgba(0,0,0,.08); margin:2px 0 6px}
+  .bubble{
+    max-width:80%; padding:7px 10px 5px; border-radius:9px; font-size:14.5px; line-height:1.38;
+    position:relative; box-shadow:0 1px .5px rgba(0,0,0,.13); animation:pop .22s ease;
+    word-wrap:break-word;
+  }
+  @keyframes pop{from{opacity:0; transform:translateY(6px) scale(.98)} to{opacity:1; transform:none}}
+  .in{align-self:flex-start; background:var(--wa-in); border-top-left-radius:2px}
+  .out{align-self:flex-end; background:var(--wa-out); border-top-right-radius:2px}
+  .bubble .t{display:inline-block; float:right; font-size:10.5px; color:var(--wa-sub);
+    margin:6px 0 0 8px; transform:translateY(2px)}
+  .out .t .ck{color:var(--wa-tick); font-weight:700; margin-left:2px}
+  .bubble b{font-weight:600}
+
+  .typing{align-self:flex-start; background:#fff; border-radius:9px; border-top-left-radius:2px;
+    padding:11px 13px; box-shadow:0 1px .5px rgba(0,0,0,.13); display:flex; gap:4px}
+  .typing span{width:7px; height:7px; background:#9aa6ac; border-radius:50%; animation:bb 1.2s infinite}
+  .typing span:nth-child(2){animation-delay:.2s} .typing span:nth-child(3){animation-delay:.4s}
+  @keyframes bb{0%,60%,100%{transform:translateY(0); opacity:.5} 30%{transform:translateY(-5px); opacity:1}}
+
+  /* quick reply buttons */
+  .replies{align-self:flex-end; display:flex; flex-direction:column; gap:6px; max-width:82%; margin-top:2px; animation:pop .22s ease}
+  .reply{
+    background:#fff; color:var(--wa-reply); border:none; border-radius:9px; padding:11px 14px;
+    font-size:14.5px; font-weight:600; cursor:pointer; box-shadow:0 1px 1px rgba(0,0,0,.12);
+    text-align:center; transition:background .12s;
+  }
+  .reply:hover{background:#f2fbf7} .reply:active{background:#e6f6ef}
+
+  /* persona card */
+  .card{align-self:flex-start; max-width:84%; background:#fff; border-radius:11px; overflow:hidden;
+    box-shadow:0 2px 4px rgba(0,0,0,.16); animation:pop .26s ease}
+  .card .top{background:linear-gradient(135deg,#0b3d2e,#1db981); color:#fff; padding:16px 15px 14px}
+  .card .top .eyebrow{font-size:11px; letter-spacing:.16em; text-transform:uppercase; opacity:.85; font-weight:600}
+  .card .top .name{font-size:21px; font-weight:800; margin-top:4px; line-height:1.15}
+  .card .top .emoji{font-size:26px}
+  .card .body{padding:12px 15px 14px; font-size:14px; line-height:1.45; color:#2a3942}
+  .card .ts{display:block; text-align:right; font-size:10.5px; color:var(--wa-sub); padding:0 12px 8px}
+
+  /* reward chip */
+  .reward .code{display:flex; align-items:center; justify-content:space-between; gap:10px;
+    border:1.5px dashed #1db981; border-radius:9px; padding:9px 12px; margin:8px 0 4px;
+    font-family:"SF Mono",Menlo,Consolas,monospace; font-weight:700; color:#0b3d2e; font-size:14.5px;
+    cursor:pointer; background:#f3fbf7}
+  .reward .code small{font-family:inherit; font-weight:600; color:#1db981; font-size:11px}
+  .reward .valid{font-size:12px; color:#b06a00; margin-top:4px}
+
+  /* CTA */
+  .cta{align-self:flex-start; margin-top:2px; animation:pop .22s ease}
+  .cta button{background:var(--kf); color:#fff; border:none; border-radius:9px; padding:11px 16px;
+    font-size:14px; font-weight:700; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.2)}
+  .cta button:hover{background:#0e4f3b}
+
+  .consent{align-self:flex-start; max-width:82%; font-size:11px; color:var(--wa-sub);
+    background:#fff7e6; border:1px solid #ffe2a8; border-radius:8px; padding:7px 10px; margin-top:-2px}
+
+  .toast{position:absolute; bottom:18px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:#1f2c34; color:#fff; font-size:13px; padding:9px 16px; border-radius:22px; opacity:0;
+    transition:.25s; pointer-events:none; z-index:5}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  .restart{margin-top:2px; background:transparent; border:1px solid #2f5b4d; color:#9fd8c4;
+    font-size:12.5px; padding:8px 16px; border-radius:20px; cursor:pointer}
+  .restart:hover{background:#10271f}
+
+  @media (prefers-reduced-motion: reduce){*{animation:none !important; transition:none !important}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="tag">Tailwind by Kissflow &middot; conversation simulation</div>
+  <div class="phone">
+    <div class="screen">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="dots">&#9679;&#9679;&#9679; &nbsp;5G&nbsp; &#9609;&#9608;&#9608;</span>
+      </div>
+
+      <!-- SCAN -->
+      <div class="scan" id="scan">
+        <div class="bagline">&#127890; In your Kissflow goodie bag</div>
+        <p class="perk">Just landed?</p>
+        <h1>Scan to unlock your<br><span>airport ride, on us.</span></h1>
+        <div class="qrwrap"><img src="data:image/png;base64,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AZAjTgDkiBMAOeIEQI44AZAjTgDkiBMAOUdu69X20+66/bXLiferds61HbYnP2O1e7FyPrXneYU3JwByxAmAHHECIEecAMgRJwByxAmAHHECIEecAMgRJwByxAmAHHECIOd1XdfYwXbtRJ2461Xbc6udz4rahuEud/1ek2rX8K6/r8lz9uYEQI44AZAjTgDkiBMAOeIEQI44AZAjTgDkiBMAOeIEQI44AZAjTgDkvCcPtmuX6cmbVLuOVTufE01+98nNyRO3Kyef50m7zufE36A3JwByxAmAHHECIEecAMgRJwByxAmAHHECIEecAMgRJwByxAmAHHECIOd1Xdd3n8Pf3HWrrbaRdeIeYG33bPKca9txu777k6/hLrXf6S7enADIEScAcsQJgBxxAiBHnADIEScAcsQJgBxxAiBHnADIEScAcsQJgJz35MFqm1ST53PidtwuJ24h1tSejcndvLtux6148nf35gRAjjgBkCNOAOSIEwA54gRAjjgBkCNOAOSIEwA54gRAjjgBkCNOAOS8rusaO1hty+6uajtstY21FSdewxWTm3grJr/XpNo1rP2+VnhzAiBHnADIEScAcsQJgBxxAiBHnADIEScAcsQJgBxxAiBHnADIEScAct6TB6vtaNX2uHa56w7bLrVNsxW1bbTab3mXEzfxatdwF29OAOSIEwA54gRAjjgBkCNOAOSIEwA54gRAjjgBkCNOAOSIEwA54gRAzuu6rrGD1fbBJtX2uO66v1e7PrvUzrm253bX57lm8hnz5gRAjjgBkCNOAOSIEwA54gRAjjgBkCNOAOSIEwA54gRAjjgBkCNOAOS8v/sE6u66kbXixJ2xE+9X7fqs3NPa9uCKXdd5cgdyRe18dvHmBECOOAGQI04A5IgTADniBECOOAGQI04A5IgTADniBECOOAGQI04A5By5rTe5RTa5f1Xbqdt1PrXNrrturO0y+axOfs7k76v2f+NE3pwAyBEnAHLECYAccQIgR5wAyBEnAHLECYAccQIgR5wAyBEnAHLECYCc13VdYwe7607U5B5XbVtvxYm7gitO3Jdb8eRj1dz1GVvhzQmAHHECIEecAMgRJwByxAmAHHECIEecAMgRJwByxAmAHHECIEecAMgZ3dbjs9q2lU28r3/OihP3Emsm9y13OXGT07YeAI8mTgDkiBMAOeIEQI44AZAjTgDkiBMAOeIEQI44AZAjTgDkiBMAOe/Jg9U21iatbFLVdupqG3QrTtwQW7HrXkzuJZ64Pbhi8rvXPmeSNycAcsQJgBxxAiBHnADIEScAcsQJgBxxAiBHnADIEScAcsQJgBxxAiBndFtvxYkbULW9u11qO2y1jbUVtWfjxO3B2rNx4m/wRN6cAMgRJwByxAmAHHECIEecAMgRJwByxAmAHHECIEecAMgRJwByxAmAnNy23oon72jtsut7TW5/TW6snfi9Vj7nxP29yW3G2n7jk3cFvTkBkCNOAOSIEwA54gRAjjgBkCNOAOSIEwA54gRAjjgBkCNOAOSIEwA5R27rPdmJG2KTW22TO3W7TJ5P7VgrTtyXO3GbscabEwA54gRAjjgBkCNOAOSIEwA54gRAjjgBkCNOAOSIEwA54gRAjjgBkGNbj381uS836a5bZCuevNG3y67z2XUNJzcMJ3lzAiBHnADIEScAcsQJgBxxAiBHnADIEScAcsQJgBxxAiBHnADIEScAco7c1qttQO1S23yb3Ox68lbb5PXZ9Tm1Y62obdDVfl813pwAyBEnAHLECYAccQIgR5wAyBEnAHLECYAccQIgR5wAyBEnAHLECYCc13VdYwc7cd9pl8k9wMkdtprJ3bPasWqfs+Ku57zLXXdEV3hzAiBHnADIEScAcsQJgBxxAiBHnADIEScAcsQJgBxxAiBHnADIEScAcka39QBghTcnAHLECYAccQIgR5wAyBEnAHLECYAccQIgR5wAyBEnAHLECYAccQIgR5wAyBEnAHLECYAccQIgR5wAyBEnAHLECYAccQIgR5wAyBEnAHLECYAccQIgR5wAyBEnAHLECYAccQIgR5wAyBEnAHLECYAccQIgR5wAyBEnAHLECYAccQIg5y+gg74msoYAtAAAAABJRU5ErkJggg==" alt="QR code"></div>
+        <button class="scanbtn" id="scanbtn">&#128247;&nbsp; Tap to scan</button>
+        <div class="scanhint">(simulates the scan &rarr; opens WhatsApp)</div>
+      </div>
+
+      <!-- CHAT -->
+      <div class="chat" id="chat">
+        <div class="chathead">
+          <span class="back">&#8249;</span>
+          <span class="avatar">T</span>
+          <span class="who"><b>Tailwind</b><small>Kissflow &middot; online</small></span>
+          <span class="ic">&#128247; &#9742; &#8942;</span>
+        </div>
+        <div class="msgs" id="msgs"><div class="day">TODAY</div></div>
+      </div>
+
+      <div class="toast" id="toast">Copied</div>
+    </div>
+  </div>
+  <button class="restart" id="restart" style="display:none">&#8635; Replay</button>
+</div>
+
+<script>
+(function(){
+  var msgs=document.getElementById('msgs');
+  var answers={};
+  function now(){var d=new Date();var h=d.getHours()%12||12;var m=(d.getMinutes()<10?'0':'')+d.getMinutes();return h+':'+m;}
+  function scroll(){msgs.scrollTop=msgs.scrollHeight;}
+  function el(cls,html){var e=document.createElement('div');e.className=cls;if(html)e.innerHTML=html;msgs.appendChild(e);scroll();return e;}
+
+  function botMsg(html,cb){
+    var typ=el('typing','<span></span><span></span><span></span>');
+    var dur=Math.min(1400, 500+html.replace(/<[^>]+>/g,'').length*14);
+    setTimeout(function(){
+      typ.remove();
+      el('bubble in', html+'<span class="t">'+now()+'</span>');
+      if(cb) setTimeout(cb,360);
+    },dur);
+  }
+  function userMsg(txt,cb){
+    el('bubble out', txt+'<span class="t">'+now()+'<span class="ck">&#10003;&#10003;</span></span>');
+    if(cb) setTimeout(cb,500);
+  }
+  function replies(opts,onPick){
+    var wrap=el('replies');
+    opts.forEach(function(o){
+      var b=document.createElement('button');b.className='reply';b.innerHTML=o.label;
+      b.onclick=function(){wrap.remove();userMsg(o.label,function(){onPick(o.value);});};
+      wrap.appendChild(b);
+    });
+    scroll();
+  }
+  function toast(t){var el=document.getElementById('toast');el.textContent=t;el.classList.add('show');setTimeout(function(){el.classList.remove('show');},1500);}
+
+  // ---- flow ----
+  function start(){
+    userMsg('Hi! Just landed &#9992;&#65039; &mdash; unlock my gift', greet);
+  }
+  function greet(){
+    botMsg("Welcome back to earth &#128075; I&rsquo;m <b>Tailwind</b>, your Kissflow concierge.", function(){
+      botMsg("That bag in your hand is hiding something good. Quick game first &mdash; 4 taps, ~60 seconds, then your perk unlocks. Game?", function(){
+        replies([{label:"Let&rsquo;s go &#128640;",value:1}], q1);
+      });
+    });
+  }
+  function q1(){
+    botMsg("On the way down you picked a card in your bag. Be honest &mdash; window or aisle?", function(){
+      replies([{label:"&#129517; Window",value:"window"},{label:"&#128682; Aisle",value:"aisle"}], function(v){answers.seat=v; q2();});
+    });
+  }
+  function q2(){
+    botMsg("What gets you out of bed &mdash; the beach holiday or the boardroom win?", function(){
+      replies([{label:"&#127958;&#65039; Beach",value:"beach"},{label:"&#128188; Boardroom",value:"boardroom"}], function(v){answers.drive=v; q3();});
+    });
+  }
+  function q3(){
+    botMsg("Fuel of choice at 30,000 ft?", function(){
+      replies([{label:"&#9749; Filter coffee",value:"coffee"},{label:"&#127861; Masala chai",value:"chai"},{label:"&#128167; Just water",value:"water"}], function(v){answers.fuel=v; q4();});
+    });
+  }
+  function q4(){
+    botMsg("Last one. Your inbox right now is&hellip;", function(){
+      replies([{label:"&#10024; Inbox zero",value:"zero"},{label:"&#127754; Gloriously chaotic",value:"chaos"}], function(v){answers.inbox=v; reveal();});
+    });
+  }
+
+  function persona(){
+    var d=answers.drive, s=answers.seat;
+    var name, emoji, line;
+    if(d==='boardroom' && s==='aisle'){name="The Deal-Closer"; emoji="&#129309;"; line="Aisle seat, boardroom-bound. You don&rsquo;t wait for the cart &mdash; you <b>are</b> the cart.";}
+    else if(d==='boardroom' && s==='window'){name="The Strategist"; emoji="&#9816;"; line="Window seat, eyes on the horizon, mind three moves ahead. The view is just a whiteboard.";}
+    else if(d==='beach' && s==='window'){name="The Escape Artist"; emoji="&#127796;&#65039;"; line="Window seat, beach on the brain. You fly to <b>get there</b>, not to network.";}
+    else {name="The Free Spirit"; emoji="&#129418;"; line="Aisle seat, beach dreams, always first off the plane. Plans are merely suggestions.";}
+    var fuel = answers.fuel==='chai'?"Chai-fuelled":(answers.fuel==='coffee'?"Coffee-powered":"Hydrated and unbothered");
+    var inbox = answers.inbox==='zero'?"inbox at a serene zero":"inbox a beautiful, roaring mess";
+    return {name:name,emoji:emoji,body:fuel+", "+inbox+". "+line};
+  }
+  function reveal(){
+    var p=persona();
+    var typ=el('typing','<span></span><span></span><span></span>');
+    setTimeout(function(){
+      typ.remove();
+      el('card',
+        '<div class="top"><div class="eyebrow">Your travel persona</div>'+
+        '<div class="name"><span class="emoji">'+p.emoji+'</span> '+p.name+'</div></div>'+
+        '<div class="body">'+p.body+'</div>'+
+        '<span class="ts">'+now()+'</span>');
+      setTimeout(reward,700);
+    },1500);
+  }
+  function reward(){
+    botMsg("Bang on. Here&rsquo;s your landing gift &#128666;", function(){
+      var c=el('bubble in reward',
+        '<b>A ride from the airport &mdash; on us.</b>'+
+        '<div class="code" id="codechip">TAILWIND-7K2Q9 <small>tap to copy</small></div>'+
+        '<div class="valid">&#9201; Valid 48h &mdash; <b>2&times; value if you ride today.</b></div>'+
+        '<span class="t">'+now()+'</span>');
+      document.getElementById('codechip').onclick=function(){
+        navigator.clipboard && navigator.clipboard.writeText('TAILWIND-7K2Q9'); toast('Code copied');
+      };
+      setTimeout(optin,800);
+    });
+  }
+  function optin(){
+    botMsg("Want me to send you one good thing before your next trip? One message. No spam. Opt out anytime.", function(){
+      el('consent','By tapping yes you agree to be contacted by Kissflow for this campaign. We keep your number only for this purpose. (DPDP consent)');
+      replies([{label:"&#128077; Yes, keep me posted",value:"yes"},{label:"No thanks",value:"no"}], function(v){answers.consent=v; brand(v);});
+    });
+  }
+  function brand(consent){
+    var lead = consent==='yes' ? "Done &mdash; you&rsquo;re on the list. &#9989;" : "No worries &mdash; your gift still stands. &#128075;";
+    botMsg(lead, function(){
+      botMsg("One more thing &#128526; this whole concierge &mdash; the game, the persona, the reward flow &mdash; runs on <b>Kissflow</b>. No code-army. Just our platform. If your team builds apps, you&rsquo;ll want to see this.", function(){
+        var c=el('cta','<button id="seebtn">See how it&rsquo;s built &rarr;</button>');
+        document.getElementById('seebtn').onclick=function(){toast('\u2192 kissflow.com/build');};
+        document.getElementById('restart').style.display='block';
+      });
+    });
+  }
+
+  document.getElementById('scanbtn').onclick=function(){
+    document.getElementById('scan').style.display='none';
+    document.getElementById('chat').classList.add('on');
+    setTimeout(start,500);
+  };
+  document.getElementById('restart').onclick=function(){
+    location.reload();
+  };
+})();
+</script>
+</body>
+</html>
